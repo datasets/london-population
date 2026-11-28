@@ -1,6 +1,8 @@
 <a className="gh-badge" href="https://datahub.io/core/london-population"><img src="https://badgen.net/badge/icon/View%20on%20datahub.io/orange?icon=https://datahub.io/datahub-cube-badge-icon.svg&label&scale=1.25" alt="badge" /></a>
 
 This dataset was scraped from [LondonData](https://data.london.gov.uk/) website.
+
+This is a frozen snapshot and is no longer updated: the source files (ONS mid-year estimates to 2015 and the GLA 2016-based projections) are no longer maintained upstream, and the projection file now refuses automated downloads.
 -
 The data is given inside  the data folder in population.csv file. The file consists of two columns
 year with rows 1962-2015 and value with population of the London in that respective year.

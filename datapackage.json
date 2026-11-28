@@ -81,5 +81,6 @@
       }
     }
   ],
-  "title": "London population"
+  "title": "London population",
+  "upkeep": {"mode": "frozen", "snapshot": "2019-03-06"}
 }
