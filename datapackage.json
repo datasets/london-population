@@ -81,6 +81,81 @@
       }
     }
   ],
-  "title": "London population",
-  "upkeep": {"mode": "frozen", "snapshot": "2019-03-06"}
+  "title": "London Population since 1961",
+  "upkeep": {
+    "mode": "frozen",
+    "snapshot": "2019-03-06"
+  },
+  "description": "London shrank from 8 million people in 1961 to 6.7 million in 1988, then grew back to 8.7 million by 2015. Population of Greater London each year from 1961 to 2015, from the ONS, with Greater London Authority projections to 2050.",
+  "views": [
+    {
+      "name": "london-population-history",
+      "title": "London lost 1.25 million people by 1988, then grew back to 8.7 million",
+      "description": "Population of Greater London, mid-year estimates, in millions.",
+      "resources": [
+        "london-population-history"
+      ],
+      "specType": "vega-lite",
+      "spec": {
+        "width": "container",
+        "height": 340,
+        "transform": [
+          {
+            "calculate": "toNumber(substring(datum.Year,0,4))",
+            "as": "year"
+          },
+          {
+            "calculate": "toNumber(datum.Value)/1e6",
+            "as": "millions"
+          }
+        ],
+        "mark": {
+          "type": "line",
+          "color": "#111827"
+        },
+        "encoding": {
+          "x": {
+            "field": "year",
+            "type": "quantitative",
+            "axis": {
+              "title": null,
+              "format": "d",
+              "tickCount": 6,
+              "grid": false
+            },
+            "scale": {
+              "zero": false
+            }
+          },
+          "y": {
+            "field": "millions",
+            "type": "quantitative",
+            "scale": {
+              "domain": [
+                0,
+                10
+              ]
+            },
+            "axis": {
+              "title": "Population (millions)"
+            }
+          },
+          "tooltip": [
+            {
+              "field": "year",
+              "type": "quantitative",
+              "format": "d",
+              "title": "Year"
+            },
+            {
+              "field": "millions",
+              "type": "quantitative",
+              "format": ".2f",
+              "title": "Population (millions)"
+            }
+          ]
+        }
+      }
+    }
+  ]
 }

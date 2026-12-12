@@ -1,10 +1,15 @@
+import json
+import os
+
 from dataflows import Flow,dump_to_path, printer, ResourceWrapper, PackageWrapper, load,unpivot, delete_fields
 
 
 def set_format_and_name_population(package: PackageWrapper):
 
     package.pkg.descriptor['name'] = 'population'
-    package.pkg.descriptor['title'] = 'London population'
+    # Page title, description and charts live in scripts/page.json
+    with open(os.path.join(os.path.dirname(__file__), 'page.json')) as f:
+        package.pkg.descriptor.update(json.load(f))
 
     package.pkg.descriptor['licenses'] = [{
         "name": "OGL",
