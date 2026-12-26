@@ -1,7 +1,4 @@
 {
-  "bytes": 2102,
-  "count_of_rows": 95,
-  "hash": "be3a762535f981e7f42432051c71e024",
   "licenses": [
     {
       "name": "OGL",
@@ -18,33 +15,35 @@
         "delimiter": ",",
         "doubleQuote": true,
         "header": true,
-        "lineTerminator": "\r\n",
+        "lineTerminator": "\n",
         "quoteChar": "\"",
         "skipInitialSpace": false
       },
       "encoding": "utf-8",
       "format": "csv",
-      "mediatype": "text/xls",
+      "mediatype": "text/csv",
       "name": "london-population-history",
       "path": "data/london-population-history.csv",
       "profile": "tabular-data-resource",
       "schema": {
         "fields": [
           {
-            "format": "default",
             "name": "Year",
-            "type": "any"
+            "type": "date",
+            "description": "The year, written as 1 January; the estimate is for 30 June of that year"
           },
           {
-            "format": "default",
             "name": "Value",
-            "type": "any"
+            "type": "integer",
+            "description": "Number of people. Rounded to the nearest thousand to 1970 and nearest hundred to 1980"
           }
         ],
         "missingValues": [
           ""
         ]
-      }
+      },
+      "title": "Population of Greater London, 1961 to 2025",
+      "description": "ONS mid-year estimates: the number of people on 30 June of each year."
     },
     {
       "dialect": {
@@ -52,46 +51,48 @@
         "delimiter": ",",
         "doubleQuote": true,
         "header": true,
-        "lineTerminator": "\r\n",
+        "lineTerminator": "\n",
         "quoteChar": "\"",
         "skipInitialSpace": false
       },
       "encoding": "utf-8",
       "format": "csv",
-      "mediatype": "text/xlsx",
+      "mediatype": "text/csv",
       "name": "london-population-projection",
       "path": "data/london-population-projection.csv",
       "profile": "tabular-data-resource",
       "schema": {
         "fields": [
           {
-            "format": "default",
             "name": "Year",
-            "type": "any"
+            "type": "date",
+            "description": "The year, written as 1 January; the projection is for the middle of that year"
           },
           {
-            "format": "default",
             "name": "Value",
-            "type": "any"
+            "type": "number",
+            "description": "Projected number of people"
           }
         ],
         "missingValues": [
           ""
         ]
-      }
+      },
+      "title": "Projected population, 2011 to 2050 (2016-based, now overtaken)",
+      "description": "Greater London Authority 2016-based projection, central trend. It put London at 9.65 million in 2025; the ONS estimate is 9.12 million."
     }
   ],
   "title": "London Population since 1961",
   "upkeep": {
     "mode": "frozen",
-    "snapshot": "2019-03-06"
+    "snapshot": "2026-12-26"
   },
-  "description": "London shrank from 8 million people in 1961 to 6.7 million in 1988, then grew back to 8.7 million by 2015. Population of Greater London each year from 1961 to 2015, from the ONS, with Greater London Authority projections to 2050.",
+  "description": "London had 9.12 million people in mid-2025, down 27,000 on a year earlier but far above the low of 6.7 million in 1988. Population of Greater London each year from 1961 to 2025, from the Office for National Statistics, plus an older projection to 2050 that has been overtaken.",
   "views": [
     {
       "name": "london-population-history",
-      "title": "London lost 1.25 million people by 1988, then grew back to 8.7 million",
-      "description": "Population of Greater London, mid-year estimates, in millions.",
+      "title": "London fell to 6.7 million people in 1988, then grew past 9 million in 2023",
+      "description": "Population of Greater London, mid-year estimates, 1961 to 2025, in millions.",
       "resources": [
         "london-population-history"
       ],
@@ -156,6 +157,24 @@
           ]
         }
       }
+    }
+  ],
+  "sources": [
+    {
+      "title": "Office for National Statistics, Estimates of the population for England and Wales (mid-2025 edition, table MYE4: 2011 to 2025)",
+      "path": "https://www.ons.gov.uk/peoplepopulationandcommunity/populationandmigration/populationestimates/datasets/estimatesofthepopulationforenglandandwales"
+    },
+    {
+      "title": "Office for National Statistics, Regional population estimates for England and Wales, 1971 to 2023 (1981 to 2010)",
+      "path": "https://www.ons.gov.uk/peoplepopulationandcommunity/populationandmigration/populationestimates/datasets/estimatesofthepopulationforenglandandwales/regionalpopulationestimatesforenglandandwales1971to2023editionofthisdataset"
+    },
+    {
+      "title": "London Datastore, ONS mid-year population estimates since 1961 (1961 to 1980)",
+      "path": "https://data.london.gov.uk/download/office-national-statistics-ons-population-estimates-borough/20dc1341-e74a-4e20-b1ff-a01c45e9fa10/ons-mye-population-totals.xls"
+    },
+    {
+      "title": "Greater London Authority, 2016-based population projections, central trend (London Datastore)",
+      "path": "https://data.london.gov.uk/dataset/projections"
     }
   ]
 }

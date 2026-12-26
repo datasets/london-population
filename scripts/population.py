@@ -1,175 +1,90 @@
+"""Rebuild data/london-population-history.csv from the Office for National Statistics (standard library only).
+
+1961-1980: kept as they are in the file (London Datastore copy of the ONS estimates, not republished by region since).
+1981-2010: ONS regional time series, a closed file.
+2011 on:   table MYE4 of the newest ONS mid-year estimates, found from the dataset page.
+data/london-population-projection.csv is a fixed 2016-based projection and is not touched.
+"""
+import csv
+import io
 import json
-import os
+import re
+import time
+import urllib.parse
+import urllib.request
+import zipfile
+from pathlib import Path
+from xml.etree import ElementTree
 
-from dataflows import Flow,dump_to_path, printer, ResourceWrapper, PackageWrapper, load,unpivot, delete_fields
-
-
-def set_format_and_name_population(package: PackageWrapper):
-
-    package.pkg.descriptor['name'] = 'population'
-    # Page title, description and charts live in scripts/page.json
-    with open(os.path.join(os.path.dirname(__file__), 'page.json')) as f:
-        package.pkg.descriptor.update(json.load(f))
-
-    package.pkg.descriptor['licenses'] = [{
-        "name": "OGL",
-        "path": 'http://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/',
-        "title": 'Open Government Licence'
-    }]
-
-
-    package.pkg.descriptor['resources'][0]['path'] = 'data/london-population-history.csv'
-    package.pkg.descriptor['resources'][0]['name'] = 'london-population-history'
-
-    package.pkg.descriptor['resources'][1]['path'] = 'data/london-population-projection.csv'
-    package.pkg.descriptor['resources'][1]['name'] = 'london-population-projection'
-
-    yield package.pkg
-    res_iter = iter(package)
-    first: ResourceWrapper = next(res_iter)
-    second: ResourceWrapper = next(res_iter)
-    yield first.it
-    yield second.it
-    yield from package
+ONS = "https://www.ons.gov.uk"
+DATASET = "/peoplepopulationandcommunity/populationandmigration/populationestimates/datasets/estimatesofthepopulationforenglandandwales"
+REGIONAL = DATASET + "/regionalpopulationestimatesforenglandandwales1971to2023editionofthisdataset"
+UA = "datahub-commons-refresh/1.0 (+https://github.com/datasets; hello@datahub.io)"
+LONDON = "E12000007"
+OUT = Path(__file__).resolve().parent.parent / "data" / "london-population-history.csv"
+NS = {"m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
+REL = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id"
 
 
-def filter_population(rows):
-    for row in rows:
-        if row['Code'] == 'H':
-            yield row
+def get(url):
+    time.sleep(3)  # ONS limits the rate of requests
+    request = urllib.request.Request(url, headers={"User-Agent": UA})
+    with urllib.request.urlopen(request, timeout=90) as response:
+        return response.read()
 
 
-def filter_population_projection(rows):
-    for row in rows:
-        #print (row['district'])
-        if row['age'] != '-1':
-            if row['district'] == 'London' and row['age'] == 'All Persons':
-                yield row
-        else:
-            yield row
+def workbook(edition):
+    name = json.loads(get(f"{ONS}{edition}/data"))["downloads"][0]["file"]
+    return zipfile.ZipFile(io.BytesIO(get(f"{ONS}/file?uri={urllib.parse.quote(edition)}/{name}")))
 
 
-
-def add_gss_column_to_schema(package):
-    package.pkg.descriptor['resources'][0]['schema']['fields'].append(dict(
-        name='gss_code',
-        type='any'
-    ))
-    yield package.pkg
-    yield from package
-
-def add_district_column_to_schema(package):
-    package.pkg.descriptor['resources'][0]['schema']['fields'].append(dict(
-        name='district',
-        type='any'
-    ))
-
-    yield package.pkg
-    yield from package
-
-def add_component_column_to_schema(package):
-    package.pkg.descriptor['resources'][0]['schema']['fields'].append(dict(
-        name='component',
-        type='any'
-    ))
-
-    yield package.pkg
-    yield from package
-
-def add_sex_column_to_schema(package):
-    package.pkg.descriptor['resources'][0]['schema']['fields'].append(dict(
-        name='sex',
-        type='any'
-    ))
-
-    yield package.pkg
-    yield from package
-
-def add_age_column_to_schema(package):
-    package.pkg.descriptor['resources'][0]['schema']['fields'].append(dict(
-        name='age',
-        type='any'
-    ))
-
-    yield package.pkg
-    yield from package
-
-def add_gss(row):
-    row['gss_code'] = '-1'
+def sheet(book, title):
+    """Yield each row of a worksheet as {column letters: text}."""
+    strings = ["".join(t.text or "" for t in si.iter("{%s}t" % NS["m"]))
+               for si in ElementTree.fromstring(book.read("xl/sharedStrings.xml"))]
+    links = {r.get("Id"): r.get("Target") for r in ElementTree.fromstring(book.read("xl/_rels/workbook.xml.rels"))}
+    names = {s.get("name").strip(): links[s.get(REL)]
+             for s in ElementTree.fromstring(book.read("xl/workbook.xml")).iterfind(".//m:sheet", NS)}
+    path = names[title].lstrip("/")
+    root = ElementTree.fromstring(book.read(path if path.startswith("xl/") else "xl/" + path))
+    for row in root.iterfind(".//m:row", NS):
+        cells = {}
+        for c in row.iterfind("m:c", NS):
+            v = c.find("m:v", NS)
+            if v is not None:
+                cells[re.match("[A-Z]+", c.get("r")).group()] = strings[int(v.text)] if c.get("t") == "s" else v.text
+        yield cells
 
 
-def add_district(row):
-    row['district'] = '-1'
+def main():
+    with OUT.open(newline="") as f:
+        values = {int(r["Year"][:4]): int(r["Value"]) for r in csv.DictReader(f) if int(r["Year"][:4]) < 1981}
 
-def add_component(row):
-    row['component'] = '-1'
+    book = workbook(REGIONAL)
+    for table in ("Table 3", "Table 4"):
+        for row in sheet(book, table):
+            if row.get("B") == LONDON:
+                values[int(row["A"])] = int(float(row["D"]))
 
-def add_sex(row):
-    row['sex'] = '-1'
+    editions = [d["uri"] for d in json.loads(get(f"{ONS}{DATASET}/data"))["datasets"]]
+    newest = max((e for e in editions if re.search(r"/mid20\d\d20\d\dlocalauthority", e)),
+                 key=lambda e: re.search(r"/mid(20\d\d)", e).group(1))
+    header = None
+    for row in sheet(workbook(newest), "MYE4"):
+        if row.get("A") == "Code":
+            header = {col: int(text[4:]) for col, text in row.items() if re.fullmatch(r"Mid-\d{4}", text)}
+        elif row.get("A") == LONDON:
+            values.update({year: int(float(row[col])) for col, year in header.items()})
 
-def add_age(row):
-    row['age'] = '-1'
-
-def check_none(rows):
-    for row in rows:
-        if row['Value'] is not None:
-            yield row
-
-def check_repetition(rows):
-    myDict = {}
-    for row in rows:
-
-        year = row['Year']
-        year = year.replace('-','')
-        if year in myDict:
-            pass
-        else:
-            myDict[year] = row['Value']
-            yield row
+    years = sorted(values)
+    assert years == list(range(1961, years[-1] + 1)) and years[-1] >= 2025, years
+    assert all(6_000_000 < v < 12_000_000 for v in values.values())
+    with OUT.open("w", newline="") as f:
+        writer = csv.writer(f, lineterminator="\n")
+        writer.writerow(["Year", "Value"])
+        writer.writerows([f"{y}-01-01", values[y]] for y in years)
+    print(f"{len(years)} years, {years[0]} to {years[-1]}: {values[years[-1]]:,} from {newest}")
 
 
-unpivot_fields = [{'name': 'PERSONS ALL AGES ([0-9]{4})', 'keys': {'Year': r'\1' '-01-01'}},
-                  {'name': '([0-9]{4,5})', 'keys': {'Year':r'\1' '-01-01' }}
-                  ]
-
-extra_keys = [
-    {'name': 'Year', 'type': 'any'}
-]
-extra_value = {'name': 'Value', 'type': 'any'}
-
-Flow(
-    load('https://data.london.gov.uk/download/office-national-statistics-ons-population-estimates-borough/20dc1341-e74a-4e20-b1ff-a01c45e9fa10/ons-mye-population-totals.xls',
-        format="xls",
-        headers=[1, 2],
-        fill_merged_cells=True,
-        sheet=2,
-        engine='openpyxl'
-    ),
-    filter_population,
-    delete_fields(['Code','New Code', 'Area name', 'Inner or Outer London', 'Area (hectares)', 'LAND AREA (Sq Km)']),
-    add_gss_column_to_schema,
-    add_district_column_to_schema,
-    add_component_column_to_schema,
-    add_sex_column_to_schema,
-    add_age_column_to_schema,
-    add_gss,
-    add_district,
-    add_component,
-    add_sex,
-    add_age,
-    load(
-        'https://data.london.gov.uk/download/projections/b9daabe6-6dd3-4082-adcf-a6b458ef4945/central_trend_2016_base.xlsx',
-        format="xlsx",
-        # headers=[1, 2],
-        fill_merged_cells=True,
-        sheet=1,
-        engine='openpyxl'),
-    filter_population_projection,
-    delete_fields(['gss_code','district', 'component', 'sex', 'age']),
-    unpivot(unpivot_fields, extra_keys, extra_value),
-    check_none,
-    check_repetition,
-    set_format_and_name_population,
-    dump_to_path(),
-    printer()
-).process()
+if __name__ == "__main__":
+    main()
